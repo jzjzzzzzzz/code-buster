@@ -1,7 +1,7 @@
 import unittest
 
 from ciphers.affine import decrypt_affine, encrypt_affine
-from ciphers.atbash import decrypt_atbash
+from ciphers.atbash import decrypt_atbash, encrypt_atbash
 from ciphers.baconian import decrypt_baconian
 from ciphers.caesar import decrypt_caesar, encrypt_caesar
 from ciphers.morse import decrypt_morse
@@ -37,6 +37,12 @@ class CipherDecoderTests(unittest.TestCase):
 
     def test_atbash(self):
         self.assertEqual(decrypt_atbash("SVOOL DLIOW"), "HELLO WORLD")
+
+    def test_atbash_is_reciprocal_and_preserves_case(self):
+        plaintext = "Hello, World!"
+        encrypted = encrypt_atbash(plaintext)
+        self.assertEqual(encrypted, "Svool, Dliow!")
+        self.assertEqual(decrypt_atbash(encrypted), plaintext)
 
     def test_vigenere(self):
         self.assertEqual(decrypt_vigenere("LXFOPVEFRNHR", "LEMON"), "ATTACKATDAWN")
