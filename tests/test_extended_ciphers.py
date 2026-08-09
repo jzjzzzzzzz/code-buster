@@ -1,6 +1,7 @@
 import unittest
 
 from ciphers.keyword import decrypt_keyword, encrypt_keyword, keyed_alphabet
+from ciphers.rail_fence import decrypt_rail_fence, encrypt_rail_fence
 
 
 class ExtendedCipherTests(unittest.TestCase):
@@ -19,6 +20,20 @@ class ExtendedCipherTests(unittest.TestCase):
     def test_keyword_cipher_rejects_invalid_keys(self):
         with self.assertRaises(ValueError):
             encrypt_keyword("TEST", "BAD KEY")
+
+    def test_rail_fence_matches_classic_example(self):
+        plaintext = "WEAREDISCOVEREDFLEEATONCE"
+        encrypted = encrypt_rail_fence(plaintext, 3)
+        self.assertEqual(encrypted, "WECRLTEERDSOEEFEAOCAIVDEN")
+        self.assertEqual(decrypt_rail_fence(encrypted, 3), plaintext)
+
+    def test_rail_fence_preserves_spaces_and_punctuation(self):
+        plaintext = "Meet me @ noon."
+        self.assertEqual(decrypt_rail_fence(encrypt_rail_fence(plaintext, 4), 4), plaintext)
+
+    def test_rail_fence_validates_rail_count(self):
+        with self.assertRaises(ValueError):
+            encrypt_rail_fence("TEST", 1)
 
 
 if __name__ == "__main__":
