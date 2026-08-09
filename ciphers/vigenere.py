@@ -12,20 +12,29 @@ def normalize_key(key: str) -> str:
     return key.upper()
 
 
-def decrypt_vigenere(ciphertext: str, key: str) -> str:
-    """Decrypt Vigenere text while preserving case and non-letters."""
+def _transform_vigenere(text: str, key: str, direction: int) -> str:
     normalized_key = normalize_key(key)
     key_indices = [letter_index(character) for character in normalized_key]
     key_position = 0
     result = []
-    for character in ciphertext:
+    for character in text:
         if is_ascii_letter(character):
-            shift = key_indices[key_position % len(key)]
-            result.append(shift_letter(character, -shift))
+            shift = key_indices[key_position % len(normalized_key)]
+            result.append(shift_letter(character, direction * shift))
             key_position += 1
         else:
             result.append(character)
     return "".join(result)
+
+
+def encrypt_vigenere(plaintext: str, key: str) -> str:
+    """Encrypt Vigenere text while preserving case and non-letters."""
+    return _transform_vigenere(plaintext, key, 1)
+
+
+def decrypt_vigenere(ciphertext: str, key: str) -> str:
+    """Decrypt Vigenere text while preserving case and non-letters."""
+    return _transform_vigenere(ciphertext, key, -1)
 
 
 def brute_force_vigenere(

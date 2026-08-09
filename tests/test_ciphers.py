@@ -5,7 +5,7 @@ from ciphers.atbash import decrypt_atbash, encrypt_atbash
 from ciphers.baconian import decrypt_baconian
 from ciphers.caesar import decrypt_caesar, encrypt_caesar
 from ciphers.morse import decrypt_morse
-from ciphers.vigenere import decrypt_vigenere
+from ciphers.vigenere import decrypt_vigenere, encrypt_vigenere
 
 
 class CipherDecoderTests(unittest.TestCase):
@@ -54,6 +54,12 @@ class CipherDecoderTests(unittest.TestCase):
         for key in ("", "A B", "123"):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 decrypt_vigenere("TEST", key)
+
+    def test_vigenere_round_trip(self):
+        plaintext = "Attack, at dawn!"
+        encrypted = encrypt_vigenere(plaintext, "LEMON")
+        self.assertEqual(encrypted, "Lxfopv, ef rnhr!")
+        self.assertEqual(decrypt_vigenere(encrypted, "LEMON"), plaintext)
 
     def test_morse(self):
         self.assertEqual(decrypt_morse(".... . .-.. .-.. --- / .-- --- .-. .-.. -.."), "HELLO WORLD")
