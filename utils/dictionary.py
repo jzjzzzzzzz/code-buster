@@ -34,7 +34,11 @@ def is_usable_word(word: str, dictionary: Set[str]) -> bool:
     return word in dictionary
 
 
-def load_dictionary(filepath: str) -> Set[str]:
+def load_dictionary(
+    filepath: str | os.PathLike[str],
+    min_length: int = 1,
+    max_length: int | None = None,
+) -> Set[str]:
     """
     Load English words from a text file into a set.
 
@@ -46,14 +50,17 @@ def load_dictionary(filepath: str) -> Set[str]:
     Returns:
         Set[str]: A set of uppercase English words.
     """
+    if min_length < 1 or (max_length is not None and max_length < min_length):
+        raise ValueError("dictionary length bounds are invalid")
     if not os.path.exists(filepath):
         raise FileNotFoundError(f"Dictionary file not found: {filepath}")
 
     words = set()
     with open(filepath, "r", encoding="utf-8") as f:
         for line in f:
-            word = line.strip().upper()
-            if word:
+            word = line.partition("#")[0].strip().upper()
+            within_max = max_length is None or len(word) <= max_length
+            if word.isascii() and word.isalpha() and len(word) >= min_length and within_max:
                 words.add(word)
 
     return words
@@ -75,6 +82,8 @@ def segment_text(text: str, dictionary: Set[str], max_word_length: int = 20) -> 
     n = len(text)
     if not text:
         return ""
+    if max_word_length < 1:
+        raise ValueError("max_word_length must be at least 1")
 
     # dp[i] = (score, segmentation up to position i). Unknown single letters
     # are allowed with a penalty so useful partial sentences still print cleanly.
@@ -106,4 +115,20 @@ def segment_text(text: str, dictionary: Set[str], max_word_length: int = 20) -> 
         if best_score != float("-inf"):
             dp[i] = (best_score, best_segmentation)
 
-    return dp[n][1] if dp[n][0] != float("-inf") else text
+    if dp[n][0] == float("-inf"):
+        return text
+
+    # Join consecutive unknown letters so partially solved text stays readable.
+    merged_tokens = []
+    unknown_run = []
+    for token in dp[n][1].split():
+        if len(token) == 1 and not is_usable_word(token, dictionary):
+            unknown_run.append(token)
+            continue
+        if unknown_run:
+            merged_tokens.append("".join(unknown_run))
+            unknown_run = []
+        merged_tokens.append(token)
+    if unknown_run:
+        merged_tokens.append("".join(unknown_run))
+    return " ".join(merged_tokens)

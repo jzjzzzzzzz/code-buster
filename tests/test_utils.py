@@ -17,9 +17,24 @@ class UtilityTests(unittest.TestCase):
             path.write_text("hello\nworld\n", encoding="utf-8")
             self.assertEqual(load_dictionary(str(path)), {"HELLO", "WORLD"})
 
+    def test_dictionary_loader_filters_comments_and_malformed_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "words.txt")
+            path.write_text("# heading\ncat\ncan't\nhello # common\n42\nencyclopedia\n", encoding="utf-8")
+            self.assertEqual(
+                load_dictionary(path, min_length=4, max_length=8),
+                {"HELLO"},
+            )
+
     def test_segment_text_finds_best_word_boundaries(self):
         words = {"HELLO", "WORLD", "HELL", "LOW"}
         self.assertEqual(segment_text("HELLOWORLD", words), "HELLO WORLD")
+
+    def test_segment_text_groups_unknown_letter_runs(self):
+        self.assertEqual(
+            segment_text("HELLOXYZWORLD", {"HELLO", "WORLD"}),
+            "HELLO XYZ WORLD",
+        )
 
     def test_english_text_outscores_gibberish(self):
         words = {"THIS", "IS", "ENGLISH", "TEXT"}
