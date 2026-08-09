@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "code-buster"
+version = "1.0.0"
+description = "Classical cipher encoders, decoders, and an automatic Codebusters solver"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+authors = [
+  { name = "jzjzzzzzzz" },
+]
+
+[project.scripts]
+code-buster = "main:main"
+
+[tool.setuptools]
+py-modules = ["main"]
+
+[tool.setuptools.packages.find]
+include = ["ciphers*", "utils*", "wordlists*"]
+
+[tool.setuptools.package-data]
+wordlists = ["english_words.txt"]
