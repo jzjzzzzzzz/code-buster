@@ -1,0 +1,33 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from utils.dictionary import load_dictionary, segment_text
+from utils.preprocessing import preprocess
+from utils.scoring import score_english
+
+
+class UtilityTests(unittest.TestCase):
+    def test_preprocess_normalizes_input(self):
+        self.assertEqual(preprocess("  Khoor,\nZruog!  "), "KHOOR ZRUOG")
+
+    def test_dictionary_loads_uppercase_words(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "words.txt")
+            path.write_text("hello\nworld\n", encoding="utf-8")
+            self.assertEqual(load_dictionary(str(path)), {"HELLO", "WORLD"})
+
+    def test_segment_text_finds_best_word_boundaries(self):
+        words = {"HELLO", "WORLD", "HELL", "LOW"}
+        self.assertEqual(segment_text("HELLOWORLD", words), "HELLO WORLD")
+
+    def test_english_text_outscores_gibberish(self):
+        words = {"THIS", "IS", "ENGLISH", "TEXT"}
+        self.assertGreater(
+            score_english("THIS IS ENGLISH TEXT", words),
+            score_english("QZXW VJKQ ZQZX", words),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
