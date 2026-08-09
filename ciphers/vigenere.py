@@ -1,25 +1,43 @@
-import string
+from collections.abc import Iterator
 from itertools import product
+
+from ciphers.common import ALPHABET, is_ascii_letter, letter_index, shift_letter
 from utils.scoring import frequency_score
 
-ALPHABET = string.ascii_uppercase
+
+def normalize_key(key: str) -> str:
+    """Return an uppercase Vigenere key or raise for invalid input."""
+    if not key or any(not is_ascii_letter(character) for character in key):
+        raise ValueError("Vigenere key must contain one or more ASCII letters")
+    return key.upper()
 
 
 def decrypt_vigenere(ciphertext: str, key: str) -> str:
-    result = ""
-    key_indices = [ALPHABET.index(k) for k in key]
+    """Decrypt Vigenere text while preserving case and non-letters."""
+    normalized_key = normalize_key(key)
+    key_indices = [letter_index(character) for character in normalized_key]
     key_position = 0
-    for c in ciphertext:
-        if c in ALPHABET:
+    result = []
+    for character in ciphertext:
+        if is_ascii_letter(character):
             shift = key_indices[key_position % len(key)]
-            result += ALPHABET[(ALPHABET.index(c) - shift) % 26]
+            result.append(shift_letter(character, -shift))
             key_position += 1
         else:
-            result += c
-    return result
+            result.append(character)
+    return "".join(result)
 
 
-def brute_force_vigenere(ciphertext: str, max_key_length: int = 3, max_candidates: int | None = 100):
+def brute_force_vigenere(
+    ciphertext: str,
+    max_key_length: int = 3,
+    max_candidates: int | None = 100,
+) -> Iterator[tuple[str, str]]:
+    if max_key_length < 1:
+        raise ValueError("max_key_length must be at least 1")
+    if max_candidates is not None and max_candidates < 1:
+        raise ValueError("max_candidates must be positive or None")
+
     candidates = []
     for length in range(1, max_key_length + 1):
         for key_tuple in product(ALPHABET, repeat=length):

@@ -47,6 +47,14 @@ class CipherDecoderTests(unittest.TestCase):
     def test_vigenere(self):
         self.assertEqual(decrypt_vigenere("LXFOPVEFRNHR", "LEMON"), "ATTACKATDAWN")
 
+    def test_vigenere_preserves_case_and_skips_punctuation(self):
+        self.assertEqual(decrypt_vigenere("Lxfopv, ef rnhr!", "lemon"), "Attack, at dawn!")
+
+    def test_vigenere_rejects_invalid_keys(self):
+        for key in ("", "A B", "123"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                decrypt_vigenere("TEST", key)
+
     def test_morse(self):
         self.assertEqual(decrypt_morse(".... . .-.. .-.. --- / .-- --- .-. .-.. -.."), "HELLO WORLD")
 
