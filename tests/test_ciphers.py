@@ -3,7 +3,7 @@ import unittest
 from ciphers.affine import decrypt_affine
 from ciphers.atbash import decrypt_atbash
 from ciphers.baconian import decrypt_baconian
-from ciphers.caesar import decrypt_caesar
+from ciphers.caesar import decrypt_caesar, encrypt_caesar
 from ciphers.morse import decrypt_morse
 from ciphers.vigenere import decrypt_vigenere
 
@@ -14,6 +14,12 @@ class CipherDecoderTests(unittest.TestCase):
 
     def test_caesar_preserves_case_and_punctuation(self):
         self.assertEqual(decrypt_caesar("Khoor, Zruog!", 3), "Hello, World!")
+
+    def test_caesar_round_trip(self):
+        plaintext = "Meet me at 9!"
+        encrypted = encrypt_caesar(plaintext, 29)
+        self.assertEqual(encrypted, "Phhw ph dw 9!")
+        self.assertEqual(decrypt_caesar(encrypted, 29), plaintext)
 
     def test_affine(self):
         self.assertEqual(decrypt_affine("IHHWVC SWFRCP", 5, 8), "AFFINE CIPHER")
