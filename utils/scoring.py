@@ -1,4 +1,5 @@
 from collections import Counter
+import re
 from typing import Set
 
 # ===============================
@@ -11,6 +12,19 @@ ENGLISH_FREQ = {
     'F': 2.23, 'G': 2.02, 'Y': 1.97, 'P': 1.93, 'B': 1.49,
     'V': 0.98, 'K': 0.77, 'J': 0.15, 'X': 0.15, 'Q': 0.10, 'Z': 0.07
 }
+
+COMMON_BIGRAMS = {
+    "TH", "HE", "IN", "ER", "AN", "RE", "ON", "AT", "EN", "ND",
+    "TI", "ES", "OR", "TE", "OF", "ED", "IS", "IT", "AL", "AR",
+}
+COMMON_TRIGRAMS = {
+    "THE", "AND", "ING", "HER", "ERE", "ENT", "THA", "NTH", "WAS", "ETH",
+}
+
+
+def extract_words(text: str) -> list[str]:
+    """Extract uppercase ASCII words without surrounding punctuation."""
+    return re.findall(r"[A-Z]+", text.upper())
 
 
 # ===============================
@@ -36,7 +50,7 @@ def frequency_score(text: str) -> float:
 # 📚 Dictionary scoring
 # ===============================
 def dictionary_score(text: str, dictionary: Set[str]) -> float:
-    words = text.upper().split()
+    words = extract_words(text)
 
     score = 0.0
     for w in words:
@@ -44,6 +58,17 @@ def dictionary_score(text: str, dictionary: Set[str]) -> float:
             score += len(w) ** 2
 
     return score
+
+
+def ngram_score(text: str) -> float:
+    """Reward frequent English bigrams and trigrams."""
+    letters = "".join(extract_words(text))
+    bigrams = (letters[index:index + 2] for index in range(len(letters) - 1))
+    trigrams = (letters[index:index + 3] for index in range(len(letters) - 2))
+    return (
+        sum(1.5 for gram in bigrams if gram in COMMON_BIGRAMS)
+        + sum(3.0 for gram in trigrams if gram in COMMON_TRIGRAMS)
+    )
 
 
 # ===============================
@@ -54,8 +79,9 @@ def penalty_score(text: str) -> float:
 
     score = 0
 
+    normalized = text.upper()
     for p in bad_patterns:
-        if p in text:
+        if p in normalized:
             score -= 10
 
     letters = [c for c in text if c.isalpha()]
@@ -64,7 +90,7 @@ def penalty_score(text: str) -> float:
         if unique_ratio > 0.9:
             score -= 15
 
-    words = text.upper().split()
+    words = extract_words(text)
     stray_letters = [word for word in words if len(word) == 1 and word not in {"A", "I"}]
     score -= 20 * len(stray_letters)
 
@@ -77,6 +103,7 @@ def penalty_score(text: str) -> float:
 def score_english(text: str, dictionary: Set[str]) -> float:
     freq = frequency_score(text)
     dict_score = dictionary_score(text, dictionary)
+    pattern_score = ngram_score(text)
     penalty = penalty_score(text)
 
-    return freq + 2 * dict_score + penalty
+    return freq + 2 * dict_score + pattern_score + penalty

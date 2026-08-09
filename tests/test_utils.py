@@ -4,7 +4,7 @@ from pathlib import Path
 
 from utils.dictionary import load_dictionary, segment_text
 from utils.preprocessing import preprocess
-from utils.scoring import score_english
+from utils.scoring import dictionary_score, ngram_score, score_english
 
 
 class UtilityTests(unittest.TestCase):
@@ -27,6 +27,13 @@ class UtilityTests(unittest.TestCase):
             score_english("THIS IS ENGLISH TEXT", words),
             score_english("QZXW VJKQ ZQZX", words),
         )
+
+    def test_dictionary_scoring_ignores_surrounding_punctuation(self):
+        words = {"HELLO", "WORLD"}
+        self.assertEqual(dictionary_score("Hello, world!", words), 50)
+
+    def test_ngram_scoring_rewards_common_english_patterns(self):
+        self.assertGreater(ngram_score("THE OTHER THING"), ngram_score("QZX JVQ ZXQ"))
 
 
 if __name__ == "__main__":
