@@ -1,19 +1,25 @@
 import argparse
 from dataclasses import asdict, dataclass
+import json
 import os
+from pathlib import Path
 import re
 
 from utils.preprocessing import preprocess
 from utils.dictionary import is_usable_word, load_dictionary, segment_text
 from utils.scoring import score_english
 
-from ciphers.caesar import brute_force_caesar
-from ciphers.affine import brute_force_affine
-from ciphers.atbash import decrypt_atbash
-from ciphers.vigenere import brute_force_vigenere
-from ciphers.morse import decrypt_morse
-from ciphers.baconian import decrypt_baconian
+from ciphers.caesar import brute_force_caesar, decrypt_caesar, encrypt_caesar
+from ciphers.affine import brute_force_affine, decrypt_affine, encrypt_affine
+from ciphers.atbash import decrypt_atbash, encrypt_atbash
+from ciphers.vigenere import brute_force_vigenere, decrypt_vigenere, encrypt_vigenere
+from ciphers.morse import decrypt_morse, encrypt_morse
+from ciphers.baconian import decrypt_baconian, encrypt_baconian
 from ciphers.aristocrat import solve_aristocrat
+from ciphers.columnar import decrypt_columnar, encrypt_columnar
+from ciphers.keyword import decrypt_keyword, encrypt_keyword
+from ciphers.polybius import decrypt_polybius, encrypt_polybius
+from ciphers.rail_fence import decrypt_rail_fence, encrypt_rail_fence
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -125,29 +131,130 @@ def auto_solve(ciphertext: str, fast: bool = True) -> list[SolverResult]:
     return results
 
 
-def main():
+CODEC_NAMES = (
+    "auto", "caesar", "affine", "atbash", "vigenere", "morse",
+    "baconian", "keyword", "rail-fence", "polybius", "columnar",
+)
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Decode common Codebusters ciphers.")
     parser.add_argument("ciphertext", nargs="*", help="ciphertext to decode")
+    parser.add_argument("--cipher", choices=CODEC_NAMES, default="auto", help="cipher family (default: auto)")
+    parser.add_argument("--encode", action="store_true", help="encode instead of decode")
+    parser.add_argument("--key", help="keyword for Vigenere, keyword, Polybius, or columnar")
+    parser.add_argument("--shift", type=int, help="Caesar shift")
+    parser.add_argument("--a", type=int, help="Affine multiplicative key")
+    parser.add_argument("--b", type=int, help="Affine additive key")
+    parser.add_argument("--rails", type=int, help="rail count for rail-fence")
+    parser.add_argument("--variant", choices=("classic", "modern"), default="classic", help="Baconian alphabet")
+    parser.add_argument("--input-file", type=Path, help="read input from a UTF-8 text file")
+    parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     parser.add_argument("--full", action="store_true", help="include slower Aristocrat search")
     parser.add_argument("--details", action="store_true", help="show top ranked candidates")
-    args = parser.parse_args()
+    return parser
 
+
+def _required(value: object | None, option: str) -> object:
+    if value is None:
+        raise ValueError(f"{option} is required for the selected cipher")
+    return value
+
+
+def run_codec(args: argparse.Namespace, text: str) -> str:
+    """Run one explicitly selected encoder or decoder."""
+    encode = args.encode
+    if args.cipher == "caesar":
+        shift = int(_required(args.shift, "--shift"))
+        return encrypt_caesar(text, shift) if encode else decrypt_caesar(text, shift)
+    if args.cipher == "affine":
+        a = int(_required(args.a, "--a"))
+        b = int(_required(args.b, "--b"))
+        return encrypt_affine(text, a, b) if encode else decrypt_affine(text, a, b)
+    if args.cipher == "atbash":
+        return encrypt_atbash(text) if encode else decrypt_atbash(text)
+    if args.cipher == "vigenere":
+        key = str(_required(args.key, "--key"))
+        return encrypt_vigenere(text, key) if encode else decrypt_vigenere(text, key)
+    if args.cipher == "morse":
+        return encrypt_morse(text) if encode else decrypt_morse(text)
+    if args.cipher == "baconian":
+        if encode:
+            return encrypt_baconian(text, variant=args.variant)
+        return decrypt_baconian(text, variant=args.variant, strict=True)
+    if args.cipher == "keyword":
+        key = str(_required(args.key, "--key"))
+        return encrypt_keyword(text, key) if encode else decrypt_keyword(text, key)
+    if args.cipher == "rail-fence":
+        rails = int(_required(args.rails, "--rails"))
+        return encrypt_rail_fence(text, rails) if encode else decrypt_rail_fence(text, rails)
+    if args.cipher == "polybius":
+        key = args.key or ""
+        return encrypt_polybius(text, key) if encode else decrypt_polybius(text, key)
+    if args.cipher == "columnar":
+        key = str(_required(args.key, "--key"))
+        return encrypt_columnar(text, key) if encode else decrypt_columnar(text, key)
+    raise ValueError(f"unsupported explicit cipher: {args.cipher}")
+
+
+def _read_input(args: argparse.Namespace) -> str:
+    if args.input_file:
+        if args.ciphertext:
+            raise ValueError("provide ciphertext arguments or --input-file, not both")
+        return args.input_file.read_text(encoding="utf-8").rstrip("\n")
     if args.ciphertext:
-        cipher = " ".join(args.ciphertext)
-    else:
-        print("Codebusters Decoder")
-        print("=" * 50)
-        cipher = input("Enter ciphertext:\n> ")
+        return " ".join(args.ciphertext)
 
-    cipher = preprocess(cipher)
-    if not cipher.strip():
+    print("CodeBuster")
+    print("=" * 50)
+    return input("Enter text:\n> ")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    try:
+        text = _read_input(args)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+
+    if not text.strip():
         print("Empty input.")
-        return
+        return 1
+
+    if args.cipher != "auto":
+        try:
+            output = run_codec(args, text)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if args.json:
+            print(json.dumps({
+                "mode": "encode" if args.encode else "decode",
+                "cipher": args.cipher,
+                "input": text,
+                "output": output,
+            }, indent=2))
+        else:
+            print(output)
+        return 0
+
+    if args.encode:
+        parser.error("--encode requires an explicit --cipher")
+
+    cipher = preprocess(text)
 
     results = auto_solve(cipher, fast=not args.full)
     if not results:
         print("No likely sentence found.")
-        return
+        return 1
+
+    if args.json:
+        print(json.dumps({
+            "best": results[0].to_dict(),
+            "results": [result.to_dict() for result in results[:5]],
+        }, indent=2))
+        return 0
 
     print(format_sentence(results[0].text))
 
@@ -158,7 +265,8 @@ def main():
             print(f"Score: {result.score:.2f}")
             print(format_sentence(result.text))
             print("-" * 50)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
