@@ -64,6 +64,12 @@ class CipherDecoderTests(unittest.TestCase):
     def test_morse(self):
         self.assertEqual(decrypt_morse(".... . .-.. .-.. --- / .-- --- .-. .-.. -.."), "HELLO WORLD")
 
+    def test_morse_decodes_numbers_and_punctuation(self):
+        self.assertEqual(decrypt_morse("-.-. --- -.. . / -... ..- ... - . .-. / ..--- ----- ..--- -.... -.-.--"), "CODE BUSTER 2026!")
+
+    def test_morse_accepts_compact_slashes_and_marks_unknown_tokens(self):
+        self.assertEqual(decrypt_morse("... --- .../... ..--"), "SOS S?")
+
     def test_baconian(self):
         self.assertEqual(decrypt_baconian("AABBB AABAA ABABA ABABA ABBAB"), "HELLO")
 
