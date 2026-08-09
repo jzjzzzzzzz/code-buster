@@ -82,6 +82,16 @@ class CipherDecoderTests(unittest.TestCase):
     def test_baconian(self):
         self.assertEqual(decrypt_baconian("AABBB AABAA ABABA ABABA ABBAB"), "HELLO")
 
+    def test_baconian_supports_modern_twenty_six_letter_variant(self):
+        self.assertEqual(decrypt_baconian("ABAAB BABAB", variant="modern"), "JV")
+        self.assertEqual(decrypt_baconian("ABAAB BABAB", variant="classic"), "KX")
+
+    def test_baconian_strict_mode_rejects_bad_groups(self):
+        with self.assertRaises(ValueError):
+            decrypt_baconian("BBAAA", strict=True)
+        with self.assertRaises(ValueError):
+            decrypt_baconian("AAAA", strict=True)
+
 
 if __name__ == "__main__":
     unittest.main()
