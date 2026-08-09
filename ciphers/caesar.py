@@ -1,18 +1,13 @@
-import string
+from collections.abc import Iterator
 
-ALPHABET = string.ascii_uppercase
+from ciphers.common import shift_letter
 
 
 def decrypt_caesar(ciphertext: str, shift: int) -> str:
-    result = ""
-    for c in ciphertext:
-        if c in ALPHABET:
-            result += ALPHABET[(ALPHABET.index(c) - shift) % 26]
-        else:
-            result += c
-    return result
+    """Decrypt text shifted by *shift*, preserving case and punctuation."""
+    return "".join(shift_letter(character, -shift) for character in ciphertext)
 
 
-def brute_force_caesar(ciphertext: str):
+def brute_force_caesar(ciphertext: str) -> Iterator[tuple[int, str]]:
     for shift in range(26):
         yield shift, decrypt_caesar(ciphertext, shift)
