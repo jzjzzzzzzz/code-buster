@@ -1,9 +1,10 @@
 import argparse
+from dataclasses import asdict, dataclass
 import os
 import re
 
 from utils.preprocessing import preprocess
-from utils.dictionary import load_dictionary, segment_text
+from utils.dictionary import is_usable_word, load_dictionary, segment_text
 from utils.scoring import score_english
 
 from ciphers.caesar import brute_force_caesar
@@ -21,14 +22,26 @@ DICT_PATH = os.path.join(BASE_DIR, "wordlists", "english_words.txt")
 ENGLISH_WORDS = load_dictionary(DICT_PATH)
 
 
+@dataclass(frozen=True, slots=True)
+class SolverResult:
+    cipher: str
+    key: str
+    text: str
+    score: float
+
+    def to_dict(self) -> dict[str, str | float]:
+        return asdict(self)
+
+
 def is_valid_english(text: str) -> bool:
     words = text.split()
     if not words:
         return False
 
-    valid = sum(1 for word in words if word in ENGLISH_WORDS)
-    long_valid = sum(1 for word in words if len(word) > 1 and word in ENGLISH_WORDS)
-    return valid / len(words) >= 0.35 or long_valid >= 2
+    valid = sum(1 for word in words if is_usable_word(word, ENGLISH_WORDS))
+    if len(words) == 1:
+        return valid == 1
+    return valid >= 2 and valid / len(words) >= 0.35
 
 
 def score_and_segment(text: str):
@@ -44,6 +57,18 @@ def score_and_segment(text: str):
     return segmented, score
 
 
+def add_candidate(
+    results: list[SolverResult],
+    cipher: str,
+    key: str,
+    text: str,
+    bonus: float = 0,
+) -> None:
+    segmented, score = score_and_segment(text)
+    if is_valid_english(segmented):
+        results.append(SolverResult(cipher, key, segmented, score + bonus))
+
+
 def format_sentence(text: str) -> str:
     text = re.sub(r"\s+", " ", text).strip()
     if not text:
@@ -56,44 +81,32 @@ def format_sentence(text: str) -> str:
     return text
 
 
-def auto_solve(ciphertext: str, fast: bool = True):
-    results = []
+def auto_solve(ciphertext: str, fast: bool = True) -> list[SolverResult]:
+    results: list[SolverResult] = []
 
     for shift, text in brute_force_caesar(ciphertext):
-        seg, score = score_and_segment(text)
-        if is_valid_english(seg):
-            results.append(("Caesar", f"shift={shift}", seg, score + 5))
+        add_candidate(results, "Caesar", f"shift={shift}", text, bonus=5)
 
     for a, b, text in brute_force_affine(ciphertext):
-        seg, score = score_and_segment(text)
-        if is_valid_english(seg):
-            results.append(("Affine", f"a={a}, b={b}", seg, score))
+        add_candidate(results, "Affine", f"a={a}, b={b}", text)
 
     atbash = decrypt_atbash(ciphertext)
-    seg, score = score_and_segment(atbash)
-    if is_valid_english(seg):
-        results.append(("Atbash", "-", seg, score))
+    add_candidate(results, "Atbash", "-", atbash)
 
     letter_count = len(ciphertext.replace(" ", ""))
     if letter_count >= 8:
         max_key_length = 3 if letter_count <= 14 else (2 if fast else 3)
         max_candidates = None if letter_count <= 14 else (40 if fast else 150)
         for key, text in brute_force_vigenere(ciphertext, max_key_length, max_candidates):
-            seg, score = score_and_segment(text)
-            if is_valid_english(seg):
-                results.append(("Vigenere", f"key={key}", seg, score))
+            add_candidate(results, "Vigenere", f"key={key}", text)
 
     morse = decrypt_morse(ciphertext)
     if morse:
-        seg, score = score_and_segment(morse)
-        if is_valid_english(seg):
-            results.append(("Morse", "-", seg, score))
+        add_candidate(results, "Morse", "-", morse)
 
     bacon = decrypt_baconian(ciphertext)
     if bacon:
-        seg, score = score_and_segment(bacon)
-        if is_valid_english(seg):
-            results.append(("Baconian", "-", seg, score))
+        add_candidate(results, "Baconian", "-", bacon)
 
     if letter_count >= 20 and not fast:
         try:
@@ -104,11 +117,11 @@ def auto_solve(ciphertext: str, fast: bool = True):
                 iterations=4000,
             )
             seg, dict_score = score_and_segment(plain)
-            results.append(("Aristocrat", "ARISTOCRAT", seg, score + dict_score + 50))
+            results.append(SolverResult("Aristocrat", key, seg, score + dict_score + 50))
         except Exception as exc:
             print("[Aristocrat Error]", exc)
 
-    results.sort(key=lambda item: item[3], reverse=True)
+    results.sort(key=lambda item: item.score, reverse=True)
     return results
 
 
@@ -136,14 +149,14 @@ def main():
         print("No likely sentence found.")
         return
 
-    print(format_sentence(results[0][2]))
+    print(format_sentence(results[0].text))
 
     if args.details:
         print("\nTop 5 Results:\n")
-        for cipher_type, key, text, score in results[:5]:
-            print(f"[{cipher_type}] {key}")
-            print(f"Score: {score:.2f}")
-            print(format_sentence(text))
+        for result in results[:5]:
+            print(f"[{result.cipher}] {result.key}")
+            print(f"Score: {result.score:.2f}")
+            print(format_sentence(result.text))
             print("-" * 50)
 
 
