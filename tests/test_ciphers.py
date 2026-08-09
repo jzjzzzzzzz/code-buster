@@ -4,7 +4,7 @@ from ciphers.affine import decrypt_affine, encrypt_affine
 from ciphers.atbash import decrypt_atbash, encrypt_atbash
 from ciphers.baconian import decrypt_baconian
 from ciphers.caesar import decrypt_caesar, encrypt_caesar
-from ciphers.morse import decrypt_morse
+from ciphers.morse import decrypt_morse, encrypt_morse
 from ciphers.vigenere import decrypt_vigenere, encrypt_vigenere
 
 
@@ -69,6 +69,15 @@ class CipherDecoderTests(unittest.TestCase):
 
     def test_morse_accepts_compact_slashes_and_marks_unknown_tokens(self):
         self.assertEqual(decrypt_morse("... --- .../... ..--"), "SOS S?")
+
+    def test_morse_round_trip(self):
+        plaintext = "Code Buster 2026!"
+        encrypted = encrypt_morse(plaintext)
+        self.assertEqual(decrypt_morse(encrypted), plaintext.upper())
+
+    def test_morse_rejects_unsupported_characters(self):
+        with self.assertRaises(ValueError):
+            encrypt_morse("HELLO ☃")
 
     def test_baconian(self):
         self.assertEqual(decrypt_baconian("AABBB AABAA ABABA ABABA ABBAB"), "HELLO")

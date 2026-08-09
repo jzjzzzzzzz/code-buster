@@ -16,6 +16,26 @@ MORSE_CODE = {
     '.-.-.': '+', '-....-': '-', '..--.-': '_', '.-..-.': '"',
     '...-..-': '$', '.--.-.': '@',
 }
+TEXT_TO_MORSE = {character: code for code, character in MORSE_CODE.items()}
+
+
+def encrypt_morse(
+    plaintext: str,
+    letter_separator: str = " ",
+    word_separator: str = " / ",
+) -> str:
+    """Encode text as International Morse code.
+
+    Unsupported non-whitespace characters raise ``ValueError`` instead of being
+    silently discarded.
+    """
+    encoded_words = []
+    for word in re.findall(r"\S+", plaintext.upper()):
+        try:
+            encoded_words.append(letter_separator.join(TEXT_TO_MORSE[character] for character in word))
+        except KeyError as exc:
+            raise ValueError(f"unsupported Morse character: {exc.args[0]!r}") from None
+    return word_separator.join(encoded_words)
 
 
 def decrypt_morse(ciphertext: str) -> str:
