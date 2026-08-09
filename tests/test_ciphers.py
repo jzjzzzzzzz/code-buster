@@ -1,6 +1,6 @@
 import unittest
 
-from ciphers.affine import decrypt_affine
+from ciphers.affine import decrypt_affine, encrypt_affine
 from ciphers.atbash import decrypt_atbash
 from ciphers.baconian import decrypt_baconian
 from ciphers.caesar import decrypt_caesar, encrypt_caesar
@@ -23,6 +23,17 @@ class CipherDecoderTests(unittest.TestCase):
 
     def test_affine(self):
         self.assertEqual(decrypt_affine("IHHWVC SWFRCP", 5, 8), "AFFINE CIPHER")
+
+    def test_affine_round_trip_preserves_case(self):
+        plaintext = "Affine Cipher!"
+        encrypted = encrypt_affine(plaintext, 5, 8)
+        self.assertEqual(encrypted, "Ihhwvc Swfrcp!")
+        self.assertEqual(decrypt_affine(encrypted, 5, 8), plaintext)
+
+    def test_affine_rejects_non_invertible_key(self):
+        with self.assertRaises(ValueError):
+            encrypt_affine("TEST", 2, 3)
+        self.assertEqual(decrypt_affine("TEST", 2, 3), "")
 
     def test_atbash(self):
         self.assertEqual(decrypt_atbash("SVOOL DLIOW"), "HELLO WORLD")
