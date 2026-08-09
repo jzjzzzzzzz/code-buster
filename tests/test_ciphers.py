@@ -2,7 +2,7 @@ import unittest
 
 from ciphers.affine import decrypt_affine, encrypt_affine
 from ciphers.atbash import decrypt_atbash, encrypt_atbash
-from ciphers.baconian import decrypt_baconian
+from ciphers.baconian import decrypt_baconian, encrypt_baconian
 from ciphers.caesar import decrypt_caesar, encrypt_caesar
 from ciphers.morse import decrypt_morse, encrypt_morse
 from ciphers.vigenere import decrypt_vigenere, encrypt_vigenere
@@ -91,6 +91,17 @@ class CipherDecoderTests(unittest.TestCase):
             decrypt_baconian("BBAAA", strict=True)
         with self.assertRaises(ValueError):
             decrypt_baconian("AAAA", strict=True)
+
+    def test_baconian_round_trip_preserves_word_boundaries(self):
+        plaintext = "HELLO WORLD"
+        encrypted = encrypt_baconian(plaintext)
+        self.assertEqual(decrypt_baconian(encrypted, strict=True), plaintext)
+
+    def test_classic_baconian_combines_i_j_and_u_v(self):
+        encrypted = encrypt_baconian("JIVE")
+        self.assertEqual(decrypt_baconian(encrypted), "IIUE")
+        modern = encrypt_baconian("JIVE", variant="modern")
+        self.assertEqual(decrypt_baconian(modern, variant="modern"), "JIVE")
 
 
 if __name__ == "__main__":
